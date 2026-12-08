@@ -1,0 +1,35 @@
+{
+  "name": "multi-business-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-oriented Multi-Business Management Platform (Ashiyana Space Premium PG & Suhani Kitchen)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev --workspace=@platform/api\" \"npm run dev --workspace=@platform/web\"",
+    "dev:local": "node scripts/dev-local.mjs",
+    "dev:api": "npm run dev --workspace=@platform/api",
+    "dev:web": "npm run dev --workspace=@platform/web",
+    "build": "npm run build --workspace=@platform/types && npm run build --workspace=@platform/validation && npm run build --workspace=@platform/shared && npm run build --workspace=@platform/api && npm run build --workspace=@platform/web",
+    "test": "npm run test --workspace=@platform/api",
+    "test:e2e": "npx playwright test",
+    "prisma:generate": "npx prisma generate --schema=prisma/schema.prisma",
+    "prisma:migrate": "npx prisma migrate dev --schema=prisma/schema.prisma",
+    "prisma:deploy": "npx prisma migrate deploy --schema=prisma/schema.prisma",
+    "prisma:seed": "npx ts-node --project prisma/tsconfig.json prisma/seed.ts",
+    "lint": "npm run lint --workspace=@platform/api && npm run lint --workspace=@platform/web"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "concurrently": "^9.1.2",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "prisma": "^6.5.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.8.2"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.5.0"
+  }
+}

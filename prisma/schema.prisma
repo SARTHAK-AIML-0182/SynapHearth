@@ -1,0 +1,1380 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum BusinessCategoryCode {
+  PG
+  MESS
+  HOTEL
+  SUPERMARKET
+  RETAIL
+  RESTAURANT
+  SERVICE
+}
+
+enum BusinessStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
+enum UserStatus {
+  PENDING_OTP
+  ACTIVE
+  SUSPENDED
+}
+
+enum GenderOption {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum OTPPurpose {
+  ACCOUNT_VERIFICATION
+  LOGIN
+  QR_REGISTRATION
+}
+
+enum RoleCode {
+  PLATFORM_ADMIN
+  PG_OWNER
+  PG_STAFF
+  PG_RESIDENT
+  MESS_OWNER
+  MESS_STAFF
+  MESS_CUSTOMER
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum InvitationStatus {
+  PENDING
+  CLAIMED
+  APPROVED
+  REVOKED
+  EXPIRED
+}
+
+enum AccessRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RegistrationTokenScope {
+  PG_REGISTRATION
+  MESS_REGISTRATION
+  PG_ATTENDANCE
+  MESS_ATTENDANCE
+}
+
+enum ApplicationStatus {
+  PENDING
+  CORRECTION_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum PGRoomType {
+  STANDARD
+  BALCONY
+  SUITE
+}
+
+enum PGRoomStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+}
+
+enum PGBedStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  MAINTENANCE
+}
+
+enum PGFacilityType {
+  MAIN_OFFICE
+  LIFT
+  WATER_COOLER
+  TERRACE_MESS
+  OPEN_TERRACE
+  OTHER
+}
+
+enum PGResidentStatus {
+  ACTIVE
+  NOTICE_PERIOD
+  VACATED
+  SUSPENDED
+}
+
+enum PGAllocationStatus {
+  ACTIVE
+  VACATED
+  TRANSFERRED
+}
+
+enum PGInvoiceStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  GATEWAY_ONLINE
+}
+
+enum PaymentRecordStatus {
+  COMPLETED
+  REFUNDED
+  CORRECTED
+}
+
+enum PGAttendanceStatus {
+  PRESENT
+  ABSENT
+  ON_LEAVE
+  LATE
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum PriorityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum MaintenanceTaskStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MessCustomerStatus {
+  ACTIVE
+  PAUSED
+  INACTIVE
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  EVENING_SNACKS
+  DINNER
+}
+
+enum MessSubscriptionStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum MessPaymentStatus {
+  PENDING
+  PAID
+  PARTIAL
+  WAIVED
+}
+
+enum MessMealAttendanceStatus {
+  CONSUMED
+  SKIPPED
+}
+
+enum StockTransactionType {
+  IN
+  OUT
+  WASTAGE
+  ADJUSTMENT
+}
+
+enum KitchenShift {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+enum KitchenTaskCategory {
+  PREP
+  HYGIENE
+  SAFETY
+  EQUIPMENT
+}
+
+enum KitchenTaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum MessFeedbackType {
+  FEEDBACK
+  COMPLAINT
+}
+
+enum MessFeedbackStatus {
+  OPEN
+  REVIEWED
+  RESOLVED
+}
+
+// ============================================================================
+// SHARED CORE MODELS
+// ============================================================================
+
+model User {
+  id              String        @id @default(uuid())
+  fullName        String
+  mobileNumber    String        @unique
+  mobileVerified  Boolean       @default(false)
+  email           String        @unique
+  passwordHash    String
+  address         String
+  dateOfBirth     DateTime?
+  age             Int?
+  gender          GenderOption?
+  status          UserStatus    @default(PENDING_OTP)
+  failedLoginCount Int          @default(0)
+  lockedUntil     DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  otpChallenges         OTPChallenge[]
+  sessions              UserSession[]
+  memberships           BusinessMembership[]    @relation("MembershipUser")
+  invitedMemberships    BusinessMembership[]    @relation("MembershipInvitedBy")
+  approvedMemberships   BusinessMembership[]    @relation("MembershipApprovedBy")
+  grantedPermissions    MembershipPermission[]  @relation("PermissionGrantedBy")
+  createdBusinesses     Business[]              @relation("BusinessCreator")
+  accessRequests        BusinessAccessRequest[] @relation("AccessRequester")
+  reviewedAccessReqs    BusinessAccessRequest[] @relation("AccessReviewer")
+  createdInvitations    StaffInvitation[]       @relation("InvitationCreator")
+  claimedInvitations    StaffInvitation[]       @relation("InvitationClaimer")
+  approvedInvitations   StaffInvitation[]       @relation("InvitationApprover")
+  createdQrTokens       RegistrationToken[]     @relation("QrTokenCreator")
+  submittedApplications RegistrationApplication[] @relation("ApplicantUser")
+  reviewedApplications  RegistrationApplication[] @relation("ApplicationReviewer")
+  uploadedDocuments     DocumentMetadata[]      @relation("DocumentOwner")
+  notifications         Notification[]
+  auditLogs             AuditLog[]              @relation("AuditActor")
+  pgResidentProfiles    PGResident[]
+  messCustomerProfiles  MessCustomer[]
+
+  @@index([status])
+  @@index([mobileNumber])
+  @@index([email])
+}
+
+model OTPChallenge {
+  id           String     @id @default(uuid())
+  userId       String?
+  mobileNumber String
+  purpose      OTPPurpose @default(ACCOUNT_VERIFICATION)
+  codeHash     String
+  attempts     Int        @default(0)
+  maxAttempts  Int        @default(5)
+  expiresAt    DateTime
+  verifiedAt   DateTime?
+  createdAt    DateTime   @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([mobileNumber, purpose, expiresAt])
+  @@index([userId])
+}
+
+model UserSession {
+  id                  String    @id @default(uuid())
+  userId              String
+  refreshTokenHash    String    @unique
+  userAgent           String?
+  ipAddress           String?
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  replacedBySessionId String?
+  createdAt           DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model Business {
+  id                  String               @id @default(uuid())
+  categoryCode        BusinessCategoryCode
+  name                String
+  slug                String               @unique
+  status              BusinessStatus       @default(PENDING_VERIFICATION)
+  address             String
+  city                String?
+  state               String?
+  pinCode             String?
+  contactPhone        String
+  contactEmail        String?
+  description         String?
+  physicalLocationRef String?
+  rulesText           String?
+  settingsJson        Json?
+  createdByUserId     String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  deletedAt           DateTime?
+
+  createdByUser    User?                   @relation("BusinessCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  memberships      BusinessMembership[]
+  accessRequests   BusinessAccessRequest[]
+  staffInvitations StaffInvitation[]
+  qrTokens         RegistrationToken[]
+  applications     RegistrationApplication[]
+  documents        DocumentMetadata[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+
+  // PG Domain Relations
+  pgProperties       PGProperty[]
+  pgFloors           PGFloor[]
+  pgFacilities       PGFacility[]
+  pgRooms            PGRoom[]
+  pgBeds             PGBed[]
+  pgResidents        PGResident[]
+  pgAllocations      PGRoomAllocation[]
+  pgInvoices         PGInvoice[]
+  pgPayments         PGPayment[]
+  pgAttendance       PGAttendance[]
+  pgLeaveRequests    PGLeaveRequest[]
+  pgComplaints       PGComplaint[]
+  pgMaintenanceTasks PGMaintenanceTask[]
+  pgVendors          PGVendor[]
+  pgExpenses         PGExpense[]
+  pgAnnouncements    PGAnnouncement[]
+
+  // Mess Domain Relations
+  messCustomers       MessCustomer[]
+  messMealPlans       MessMealPlan[]
+  messSubscriptions   MessSubscription[]
+  messSubPayments     MessSubscriptionPayment[]
+  messMenus           MessMenu[]
+  messMenuItems       MessMenuItem[]
+  messMealAttendance  MessMealAttendance[]
+  messInventoryItems  MessInventoryItem[]
+  messStockTx         MessStockTransaction[]
+  messVendors         MessVendor[]
+  messPurchases       MessPurchase[]
+  messKitchenTasks    MessKitchenTask[]
+  messFoodWastage     MessFoodWastage[]
+  messExpenses        MessExpense[]
+  messFeedbacks       MessFeedback[]
+
+  @@index([categoryCode, status])
+  @@index([slug])
+}
+
+model Role {
+  id           String                @id @default(uuid())
+  code         RoleCode              @unique
+  name         String
+  categoryCode BusinessCategoryCode?
+  description  String?
+  createdAt    DateTime              @default(now())
+
+  rolePermissions  RolePermission[]
+  memberships      BusinessMembership[]
+  staffInvitations StaffInvitation[]
+}
+
+model Permission {
+  id           String                @id @default(uuid())
+  code         String                @unique
+  categoryCode BusinessCategoryCode?
+  groupName    String
+  name         String
+  description  String?
+  createdAt    DateTime              @default(now())
+
+  rolePermissions       RolePermission[]
+  membershipPermissions MembershipPermission[]
+
+  @@index([categoryCode])
+}
+
+model RolePermission {
+  id           String @id @default(uuid())
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+model BusinessMembership {
+  id               String           @id @default(uuid())
+  businessId       String
+  userId           String
+  roleId           String
+  status           MembershipStatus @default(PENDING)
+  staffTitle       String?
+  invitedByUserId  String?
+  approvedByUserId String?
+  approvedAt       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  business       Business               @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user           User                   @relation("MembershipUser", fields: [userId], references: [id], onDelete: Cascade)
+  role           Role                   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedByUser  User?                  @relation("MembershipInvitedBy", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  approvedByUser User?                  @relation("MembershipApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  permissions    MembershipPermission[]
+
+  @@unique([businessId, userId, roleId])
+  @@index([userId, status])
+  @@index([businessId, status])
+}
+
+model MembershipPermission {
+  id              String   @id @default(uuid())
+  membershipId    String
+  permissionId    String
+  grantedByUserId String?
+  createdAt       DateTime @default(now())
+
+  membership    BusinessMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  permission    Permission         @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedByUser User?              @relation("PermissionGrantedBy", fields: [grantedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([membershipId, permissionId])
+}
+
+model StaffInvitation {
+  id                 String           @id @default(uuid())
+  businessId         String
+  roleId             String
+  invitationCodeHash String           @unique
+  codePreview        String
+  staffTitle         String
+  targetEmail        String?
+  targetMobile       String?
+  permissionsJson    Json
+  status             InvitationStatus @default(PENDING)
+  createdByUserId    String
+  claimedByUserId    String?
+  claimedAt          DateTime?
+  approvedByUserId   String?
+  approvedAt         DateTime?
+  expiresAt          DateTime
+  createdAt          DateTime         @default(now())
+
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  role           Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdByUser  User     @relation("InvitationCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  claimedByUser  User?    @relation("InvitationClaimer", fields: [claimedByUserId], references: [id], onDelete: SetNull)
+  approvedByUser User?    @relation("InvitationApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, status])
+}
+
+model BusinessAccessRequest {
+  id                String              @id @default(uuid())
+  businessId        String
+  userId            String
+  requestedRoleCode RoleCode
+  notes             String?
+  status            AccessRequestStatus @default(PENDING)
+  reviewedByUserId  String?
+  reviewNotes       String?
+  reviewedAt        DateTime?
+  createdAt         DateTime            @default(now())
+
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user           User     @relation("AccessRequester", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedByUser User?    @relation("AccessReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, status])
+  @@index([userId])
+}
+
+model RegistrationToken {
+  id                String                 @id @default(uuid())
+  businessId        String
+  scope             RegistrationTokenScope
+  label             String
+  tokenHash         String                 @unique
+  tokenPrefix       String
+  isRevoked         Boolean                @default(false)
+  revokedAt         DateTime?
+  expiresAt         DateTime?
+  scanCount         Int                    @default(0)
+  registrationCount Int                    @default(0)
+  createdByUserId   String?
+  createdAt         DateTime               @default(now())
+
+  business      Business                  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  createdByUser User?                     @relation("QrTokenCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  applications  RegistrationApplication[]
+
+  @@index([businessId, scope, isRevoked])
+}
+
+model RegistrationApplication {
+  id                  String               @id @default(uuid())
+  businessId          String
+  categoryCode        BusinessCategoryCode
+  applicantUserId     String?
+  registrationTokenId String?
+  status              ApplicationStatus    @default(PENDING)
+  applicationData     Json
+  reviewNotes         String?
+  rejectionReason     String?
+  reviewedByUserId    String?
+  reviewedAt          DateTime?
+  submittedAt         DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  business          Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  applicantUser     User?              @relation("ApplicantUser", fields: [applicantUserId], references: [id], onDelete: SetNull)
+  registrationToken RegistrationToken? @relation(fields: [registrationTokenId], references: [id], onDelete: SetNull)
+  reviewedByUser    User?              @relation("ApplicationReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  documents         DocumentMetadata[]
+  pgResident        PGResident?
+  messCustomer      MessCustomer?
+
+  @@index([businessId, categoryCode, status])
+  @@index([applicantUserId])
+}
+
+model DocumentMetadata {
+  id                 String   @id @default(uuid())
+  businessId         String
+  ownerUserId        String?
+  applicationId      String?
+  residentId         String?
+  customerId         String?
+  documentType       String
+  originalFileName   String
+  mimeType           String
+  sizeBytes          Int
+  storageKey         String   @unique
+  storageDriver      String
+  sha256Hash         String
+  consentGiven       Boolean  @default(false)
+  verificationStatus String   @default("PENDING_REVIEW")
+  uploadedAt         DateTime @default(now())
+  deletedAt          DateTime?
+
+  business    Business                 @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  ownerUser   User?                    @relation("DocumentOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  application RegistrationApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  resident    PGResident?              @relation(fields: [residentId], references: [id], onDelete: SetNull)
+  customer    MessCustomer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([businessId])
+  @@index([applicationId])
+  @@index([residentId])
+  @@index([customerId])
+}
+
+model Notification {
+  id         String    @id @default(uuid())
+  businessId String?
+  userId     String
+  title      String
+  message    String
+  type       String
+  linkUrl    String?
+  isRead     Boolean   @default(false)
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([businessId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  businessId  String?
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  business  Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  actorUser User?     @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+}
+
+// ============================================================================
+// PG MANAGEMENT DOMAIN MODELS
+// ============================================================================
+
+model PGProperty {
+  id                String    @id @default(uuid())
+  businessId        String
+  name              String
+  address           String
+  description       String?
+  facilitiesSummary String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  business         Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  floors           PGFloor[]
+  facilities       PGFacility[]
+  rooms            PGRoom[]
+  maintenanceTasks PGMaintenanceTask[]
+
+  @@index([businessId])
+}
+
+model PGFloor {
+  id          String   @id @default(uuid())
+  businessId  String
+  propertyId  String
+  name        String
+  floorNumber Int
+  isTerrace   Boolean  @default(false)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business         Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  property         PGProperty          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  facilities       PGFacility[]
+  rooms            PGRoom[]
+  maintenanceTasks PGMaintenanceTask[]
+
+  @@unique([propertyId, floorNumber])
+  @@index([businessId])
+}
+
+model PGFacility {
+  id           String         @id @default(uuid())
+  businessId   String
+  propertyId   String
+  floorId      String?
+  name         String
+  facilityType PGFacilityType
+  description  String?
+  floorRange   String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  property PGProperty @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  floor    PGFloor?   @relation(fields: [floorId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, propertyId])
+}
+
+model PGRoom {
+  id                    String       @id @default(uuid())
+  businessId            String
+  propertyId            String
+  floorId               String
+  roomNumber            String
+  roomType              PGRoomType   @default(STANDARD)
+  hasBalcony            Boolean      @default(false)
+  configuredBedCapacity Int?
+  defaultMonthlyRent    Decimal?     @db.Decimal(12, 2)
+  status                PGRoomStatus @default(ACTIVE)
+  notes                 String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  deletedAt             DateTime?
+
+  business         Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  property         PGProperty          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  floor            PGFloor             @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  beds             PGBed[]
+  allocations      PGRoomAllocation[]
+  maintenanceTasks PGMaintenanceTask[]
+
+  @@unique([propertyId, roomNumber])
+  @@index([businessId, floorId])
+}
+
+model PGBed {
+  id          String      @id @default(uuid())
+  businessId  String
+  roomId      String
+  bedCode     String
+  status      PGBedStatus @default(AVAILABLE)
+  monthlyRent Decimal?    @db.Decimal(12, 2)
+  notes       String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  business    Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  room        PGRoom             @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  allocations PGRoomAllocation[]
+
+  @@unique([roomId, bedCode])
+  @@index([businessId, status])
+}
+
+model PGResident {
+  id                         String           @id @default(uuid())
+  businessId                 String
+  userId                     String
+  residentCode               String           @unique
+  applicationId              String?          @unique
+  fullName                   String
+  dateOfBirth                DateTime?
+  gender                     GenderOption?
+  mobileNumber               String
+  email                      String?
+  permanentAddress           String
+  city                       String
+  state                      String
+  pinCode                    String
+  nativePlace                String?
+  fatherName                 String?
+  fatherContact              String?
+  motherName                 String?
+  motherContact              String?
+  guardianName               String?
+  guardianContact            String?
+  emergencyContactName       String
+  emergencyContactNumber     String
+  emergencyRelationship      String
+  occupantType               String
+  occupationDetails          Json
+  identityDocumentType       String           @default("NONE")
+  identityVerificationStatus String           @default("NOT_PROVIDED")
+  status                     PGResidentStatus @default(ACTIVE)
+  joinedAt                   DateTime         @default(now())
+  vacatedAt                  DateTime?
+  createdAt                  DateTime         @default(now())
+  updatedAt                  DateTime         @updatedAt
+  deletedAt                  DateTime?
+
+  business      Business                 @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user          User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  application   RegistrationApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  documents     DocumentMetadata[]
+  allocations   PGRoomAllocation[]
+  invoices      PGInvoice[]
+  payments      PGPayment[]
+  attendance    PGAttendance[]
+  leaveRequests PGLeaveRequest[]
+  complaints    PGComplaint[]
+
+  @@unique([businessId, userId])
+  @@index([businessId, status])
+}
+
+model PGRoomAllocation {
+  id                String             @id @default(uuid())
+  businessId        String
+  residentId        String
+  roomId            String
+  bedId             String
+  monthlyRent       Decimal            @db.Decimal(12, 2)
+  securityDeposit   Decimal            @default(0) @db.Decimal(12, 2)
+  startDate         DateTime
+  endDate           DateTime?
+  isActive          Boolean            @default(true)
+  status            PGAllocationStatus @default(ACTIVE)
+  allocatedByUserId String?
+  vacatedByUserId   String?
+  notes             String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  resident PGResident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  room     PGRoom     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  bed      PGBed      @relation(fields: [bedId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, isActive])
+  @@index([residentId, isActive])
+  @@index([bedId, isActive])
+}
+
+model PGInvoice {
+  id              String          @id @default(uuid())
+  businessId      String
+  residentId      String
+  invoiceNumber   String          @unique
+  billingMonth    String
+  dueDate         DateTime
+  rentAmount      Decimal         @db.Decimal(12, 2)
+  utilityAmount   Decimal         @default(0) @db.Decimal(12, 2)
+  otherCharges    Decimal         @default(0) @db.Decimal(12, 2)
+  discountAmount  Decimal         @default(0) @db.Decimal(12, 2)
+  totalAmount     Decimal         @db.Decimal(12, 2)
+  paidAmount      Decimal         @default(0) @db.Decimal(12, 2)
+  status          PGInvoiceStatus @default(PENDING)
+  notes           String?
+  createdByUserId String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  resident PGResident  @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  payments PGPayment[]
+
+  @@index([businessId, status, billingMonth])
+  @@index([residentId])
+}
+
+model PGPayment {
+  id               String              @id @default(uuid())
+  businessId       String
+  residentId       String
+  invoiceId        String
+  receiptNumber    String              @unique
+  amount           Decimal             @db.Decimal(12, 2)
+  method           PaymentMethod
+  referenceNumber  String
+  idempotencyKey   String              @unique
+  status           PaymentRecordStatus @default(COMPLETED)
+  isCorrectionOfId String?
+  notes            String?
+  recordedByUserId String?
+  paidAt           DateTime            @default(now())
+  createdAt        DateTime            @default(now())
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  resident PGResident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  invoice  PGInvoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, paidAt])
+  @@index([residentId])
+  @@index([invoiceId])
+}
+
+model PGAttendance {
+  id             String             @id @default(uuid())
+  businessId     String
+  residentId     String
+  attendanceDate DateTime           @db.Date
+  status         PGAttendanceStatus
+  checkInTime    DateTime?
+  checkOutTime   DateTime?
+  remarks        String?
+  markedByUserId String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  resident PGResident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+
+  @@unique([residentId, attendanceDate])
+  @@index([businessId, attendanceDate])
+}
+
+model PGLeaveRequest {
+  id               String             @id @default(uuid())
+  businessId       String
+  residentId       String
+  startDate        DateTime           @db.Date
+  endDate          DateTime           @db.Date
+  reason           String
+  destination      String?
+  status           LeaveRequestStatus @default(PENDING)
+  reviewNotes      String?
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  resident PGResident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+  @@index([residentId])
+}
+
+model PGComplaint {
+  id               String          @id @default(uuid())
+  businessId       String
+  residentId       String
+  title            String
+  category         String
+  description      String
+  priority         PriorityLevel   @default(MEDIUM)
+  status           ComplaintStatus @default(OPEN)
+  resolutionNotes  String?
+  assignedToUserId String?
+  resolvedAt       DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  business Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  resident PGResident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+  @@index([residentId])
+}
+
+model PGMaintenanceTask {
+  id               String                @id @default(uuid())
+  businessId       String
+  propertyId       String?
+  floorId          String?
+  roomId           String?
+  vendorId         String?
+  title            String
+  description      String
+  priority         PriorityLevel         @default(MEDIUM)
+  status           MaintenanceTaskStatus @default(OPEN)
+  assignedToUserId String?
+  estimatedCost    Decimal?              @db.Decimal(12, 2)
+  actualCost       Decimal?              @db.Decimal(12, 2)
+  scheduledDate    DateTime?
+  completedAt      DateTime?
+  createdByUserId  String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  property PGProperty? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  floor    PGFloor?    @relation(fields: [floorId], references: [id], onDelete: SetNull)
+  room     PGRoom?     @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  vendor   PGVendor?   @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, status])
+}
+
+model PGVendor {
+  id            String    @id @default(uuid())
+  businessId    String
+  name          String
+  category      String
+  contactPerson String?
+  phone         String
+  email         String?
+  address       String?
+  gstNumber     String?
+  notes         String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  business         Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  maintenanceTasks PGMaintenanceTask[]
+  expenses         PGExpense[]
+
+  @@index([businessId, isActive])
+}
+
+model PGExpense {
+  id               String        @id @default(uuid())
+  businessId       String
+  vendorId         String?
+  title            String
+  category         String
+  amount           Decimal       @db.Decimal(12, 2)
+  expenseDate      DateTime      @db.Date
+  paymentMethod    PaymentMethod @default(BANK_TRANSFER)
+  referenceNumber  String?
+  notes            String?
+  recordedByUserId String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  vendor   PGVendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, expenseDate])
+}
+
+model PGAnnouncement {
+  id                String   @id @default(uuid())
+  businessId        String
+  title             String
+  content           String
+  isRule            Boolean  @default(false)
+  isPinned          Boolean  @default(false)
+  publishedByUserId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, isRule])
+}
+
+// ============================================================================
+// MESS MANAGEMENT DOMAIN MODELS
+// ============================================================================
+
+model MessCustomer {
+  id                     String             @id @default(uuid())
+  businessId             String
+  userId                 String
+  customerCode           String             @unique
+  applicationId          String?            @unique
+  fullName               String
+  mobileNumber           String
+  email                  String?
+  address                String?
+  organizationOrCollege  String?
+  dietaryPreferences     String?
+  foodAllergies          String?
+  allergyConsentGiven    Boolean            @default(false)
+  emergencyContactName   String?
+  emergencyContactNumber String?
+  status                 MessCustomerStatus @default(ACTIVE)
+  joinedAt               DateTime           @default(now())
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  deletedAt              DateTime?
+
+  business       Business                  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user           User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  application    RegistrationApplication?  @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  documents      DocumentMetadata[]
+  subscriptions  MessSubscription[]
+  payments       MessSubscriptionPayment[]
+  mealAttendance MessMealAttendance[]
+  feedbacks      MessFeedback[]
+
+  @@unique([businessId, userId])
+  @@index([businessId, status])
+}
+
+model MessMealPlan {
+  id            String     @id @default(uuid())
+  businessId    String
+  name          String
+  description   String?
+  mealsIncluded MealType[]
+  durationDays  Int
+  price         Decimal    @db.Decimal(12, 2)
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime?
+
+  business      Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  subscriptions MessSubscription[]
+
+  @@index([businessId, isActive])
+}
+
+model MessSubscription {
+  id                 String                 @id @default(uuid())
+  businessId         String
+  customerId         String
+  mealPlanId         String
+  subscriptionCode   String                 @unique
+  startDate          DateTime               @db.Date
+  endDate            DateTime               @db.Date
+  status             MessSubscriptionStatus @default(PENDING)
+  totalPrice         Decimal                @db.Decimal(12, 2)
+  amountPaid         Decimal                @default(0) @db.Decimal(12, 2)
+  paymentStatus      MessPaymentStatus      @default(PENDING)
+  paymentProviderRef String?
+  approvedByUserId   String?
+  approvedAt         DateTime?
+  notes              String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  business   Business                  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer   MessCustomer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  mealPlan   MessMealPlan              @relation(fields: [mealPlanId], references: [id], onDelete: Restrict)
+  payments   MessSubscriptionPayment[]
+  attendance MessMealAttendance[]
+
+  @@index([businessId, status])
+  @@index([customerId, status])
+}
+
+model MessSubscriptionPayment {
+  id               String              @id @default(uuid())
+  businessId       String
+  customerId       String
+  subscriptionId   String
+  receiptNumber    String              @unique
+  amount           Decimal             @db.Decimal(12, 2)
+  method           PaymentMethod
+  referenceNumber  String
+  idempotencyKey   String              @unique
+  status           PaymentRecordStatus @default(COMPLETED)
+  notes            String?
+  recordedByUserId String?
+  paidAt           DateTime            @default(now())
+  createdAt        DateTime            @default(now())
+
+  business     Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer     MessCustomer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  subscription MessSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, paidAt])
+  @@index([customerId])
+}
+
+model MessMenu {
+  id                String   @id @default(uuid())
+  businessId        String
+  menuDate          DateTime @db.Date
+  mealType          MealType
+  title             String
+  notes             String?
+  publishedByUserId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  items    MessMenuItem[]
+
+  @@unique([businessId, menuDate, mealType])
+  @@index([businessId, menuDate])
+}
+
+model MessMenuItem {
+  id           String  @id @default(uuid())
+  businessId   String
+  menuId       String
+  itemName     String
+  category     String?
+  isVegetarian Boolean @default(true)
+  allergenInfo String?
+  notes        String?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  menu     MessMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, menuId])
+}
+
+model MessMealAttendance {
+  id             String                   @id @default(uuid())
+  businessId     String
+  customerId     String
+  subscriptionId String?
+  attendanceDate DateTime                 @db.Date
+  mealType       MealType
+  status         MessMealAttendanceStatus @default(CONSUMED)
+  markedByUserId String?
+  markedAt       DateTime                 @default(now())
+
+  business     Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer     MessCustomer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  subscription MessSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([customerId, attendanceDate, mealType])
+  @@index([businessId, attendanceDate, mealType])
+}
+
+model MessInventoryItem {
+  id               String    @id @default(uuid())
+  businessId       String
+  itemName         String
+  category         String
+  unit             String
+  currentQuantity  Decimal   @default(0) @db.Decimal(12, 3)
+  reorderThreshold Decimal   @default(5) @db.Decimal(12, 3)
+  averageUnitCost  Decimal   @default(0) @db.Decimal(12, 2)
+  storageLocation  String?
+  lastRestockedAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  business     Business               @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  transactions MessStockTransaction[]
+
+  @@unique([businessId, itemName])
+  @@index([businessId])
+}
+
+model MessStockTransaction {
+  id               String               @id @default(uuid())
+  businessId       String
+  inventoryItemId  String
+  transactionType  StockTransactionType
+  quantity         Decimal              @db.Decimal(12, 3)
+  unitCost         Decimal              @default(0) @db.Decimal(12, 2)
+  totalCost        Decimal              @default(0) @db.Decimal(12, 2)
+  referenceNote    String?
+  recordedByUserId String?
+  createdAt        DateTime             @default(now())
+
+  business      Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  inventoryItem MessInventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+  @@index([inventoryItemId])
+}
+
+model MessVendor {
+  id            String    @id @default(uuid())
+  businessId    String
+  name          String
+  category      String
+  contactPerson String?
+  phone         String
+  email         String?
+  address       String?
+  notes         String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  business  Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  purchases MessPurchase[]
+  expenses  MessExpense[]
+
+  @@index([businessId, isActive])
+}
+
+model MessPurchase {
+  id               String            @id @default(uuid())
+  businessId       String
+  vendorId         String?
+  invoiceNumber    String?
+  purchaseDate     DateTime          @db.Date
+  totalAmount      Decimal           @db.Decimal(12, 2)
+  paymentStatus    MessPaymentStatus @default(PAID)
+  itemsSummary     Json
+  notes            String?
+  recordedByUserId String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  vendor   MessVendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, purchaseDate])
+}
+
+model MessKitchenTask {
+  id               String              @id @default(uuid())
+  businessId       String
+  taskDate         DateTime            @db.Date
+  shift            KitchenShift
+  title            String
+  category         KitchenTaskCategory
+  status           KitchenTaskStatus   @default(PENDING)
+  assignedToUserId String?
+  notes            String?
+  completedAt      DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, taskDate, status])
+}
+
+model MessFoodWastage {
+  id               String   @id @default(uuid())
+  businessId       String
+  wastageDate      DateTime @db.Date
+  mealType         MealType
+  itemDescription  String
+  quantityKg       Decimal  @db.Decimal(10, 3)
+  estimatedCost    Decimal  @default(0) @db.Decimal(12, 2)
+  reason           String
+  recordedByUserId String?
+  createdAt        DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, wastageDate])
+}
+
+model MessExpense {
+  id               String        @id @default(uuid())
+  businessId       String
+  vendorId         String?
+  title            String
+  category         String
+  amount           Decimal       @db.Decimal(12, 2)
+  expenseDate      DateTime      @db.Date
+  paymentMethod    PaymentMethod @default(BANK_TRANSFER)
+  referenceNumber  String?
+  notes            String?
+  recordedByUserId String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  vendor   MessVendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, expenseDate])
+}
+
+model MessFeedback {
+  id                String             @id @default(uuid())
+  businessId        String
+  customerId        String
+  type              MessFeedbackType   @default(FEEDBACK)
+  rating            Int?
+  subject           String
+  message           String
+  status            MessFeedbackStatus @default(OPEN)
+  responseNotes     String?
+  respondedByUserId String?
+  respondedAt       DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer MessCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+  @@index([customerId])
+}
